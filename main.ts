@@ -2,9 +2,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 // Cold brew concentrate formula, kept inside the 180-character gate.
-// Ratio 1:5 by weight, bloomed first so the steep stays sweet.
+// Ratio 1:4.5 by weight, fines sifted out first so the steep stays clean.
 const entryText =
-  "90g coffee, coarse sea-salt grind, + 450g cold water (1:5). Bloom 1 min, add rest, steep 16h, filter. Dilute concentrate 1:1. Secret: the bloom cuts bitterness.";
+  "100g coarse grounds + 450g water (1:4.5); steep 18h cold, strain mesh then paper, dilute 1:1. Secret: Sift out fines before steeping to prevent bitterness.";
 
 const outputPath = process.env.ENTRY_OUT || "/output/entry.txt";
 const MIN_CHARS = 1;
@@ -24,9 +24,16 @@ if (entryText.length > MAX_CHARS) {
 }
 
 // The formula must carry every load-bearing detail: both weights, the
-// grind cue, the steep time, the dilution, and the bloom secret.
-// Check before writing so a broken entry never reaches the output file.
-const requiredParts = ["90g", "450g", "sea-salt", "16h", "1:1", "Bloom"];
+// ratio, the steep time, the two-stage strain, the dilution, and the
+// sift-the-fines secret. Check before writing so a broken entry never
+// reaches the output file.
+const requiredParts = ["100g", "450g", "1:4.5", "18h", "mesh then paper", "1:1", "Sift out fines"];
+if (entryText.includes("\n") || entryText.includes("\r")) {
+  fail("entry text must be a single line");
+}
+if (entryText !== entryText.trim()) {
+  fail("entry text must not have leading or trailing whitespace");
+}
 for (const part of requiredParts) {
   if (!entryText.includes(part)) {
     fail("entry text is missing required detail: " + part);
@@ -41,9 +48,13 @@ const written = fs.readFileSync(outputPath, "utf8");
 if (written !== entryText) {
   fail("written output does not match the entry text");
 }
-const mode = fs.statSync(outputPath).mode & 0o777;
+const outStat = fs.statSync(outputPath);
+const mode = outStat.mode & 0o777;
 if (mode !== 0o644) {
   fail("output mode is " + mode.toString(8) + ", expected 644");
+}
+if (outStat.size !== Buffer.byteLength(entryText, "utf8")) {
+  fail("output size is " + outStat.size + ", expected " + Buffer.byteLength(entryText, "utf8"));
 }
 
 console.log(
